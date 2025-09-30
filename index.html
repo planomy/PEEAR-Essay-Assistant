@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PEEAR Essay Assistant</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the section containers */
+        .section-container {
+            border-left: 6px solid;
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        /* Blue Theme for Arguments */
+        .arg-section {
+            border-color: #3b82f6; /* Blue 500 */
+            background-color: #eff6ff; /* Blue 50 */
+        }
+        .arg-header { color: #1e40af; /* Blue 800 */ }
+        .arg-label { color: #2563eb; /* Blue 600 */ }
+        .arg-exemplar { background-color: #bfdbfe; /* Blue 200 */ border-color: #93c5fd; /* Blue 300 */ }
+        .arg-border { border-color: #93c5fd; /* Blue 300 */ }
+        .arg-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5); }
+
+        /* Grey Theme for Intro/Conclusion */
+        .grey-section {
+            border-color: #6b7280; /* Gray 500 */
+            background-color: #f9fafb; /* Gray 50 */
+        }
+        .grey-header { color: #374151; /* Gray 800 */ }
+        .grey-label { color: #4b5563; /* Gray 600 */ }
+        .grey-exemplar { background-color: #e5e7eb; /* Gray 200 */ border-color: #d1d5db; /* Gray 300 */ }
+        .grey-input:focus { border-color: #6b7280; box-shadow: 0 0 0 3px rgba(107, 114, 128, 0.5); }
+
+        /* General Styles */
+        textarea { resize: vertical; min-height: 70px; }
+        .text-input { width: 100%; padding: 0.75rem; border-radius: 0.5rem; }
+
+        /* Custom styles for highlighting */
+        .highlight-weak { background-color: #f87171; color: #333; font-weight: 600; padding: 1px 3px; border-radius: 4px; } /* Red */
+        .highlight-stop { background-color: #facc15; color: #333; padding: 1px 3px; border-radius: 4px; } /* Yellow */
+        .highlight-basic { background-color: #22d3ee; color: #333; padding: 1px 3px; border-radius: 4px; } /* Cyan */
+        
+        .word-count-box { transition: background-color 0.3s; }
+        .word-count-ok { background-color: #d1fae5; } /* Green 100 */
+        .word-count-warn { background-color: #fee2e2; } /* Red 100 */
+
+        /* Copy Button Message Box */
+        #copy-message {
+            opacity: 0;
+            transition: opacity 0.3s, transform 0.3s;
+            transform: translateY(10px);
+        }
+        #copy-message.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 sm:p-8 font-sans">
+    <div class="max-w-4xl mx-auto bg-white shadow-2xl rounded-xl p-6 md:p-10">
+
+        <header class="mb-8 pb-4 border-b border-gray-200">
+            <h1 class="text-3xl font-extrabold text-gray-800 mb-2">PEEAR Essay Assistant</h1>
+            <p class="text-gray-600">Structure your entire essay using the **PEEAR** (Point, Explain, Evidence, Analyze, Reinforce) method, budget your word count, and get real-time feedback on weak vocabulary.</p>
+        </header>
+
+        <!-- Global Planning Inputs -->
+        <section class="mb-8 p-6 rounded-lg bg-gray-100 border border-gray-300">
+            <h2 class="text-xl font-bold text-gray-700 mb-4">1. Assignment Details & Core Argument</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Grade Level / Subject</label>
+                    <input type="text" placeholder="e.g., Year 9 Humanities" class="text-input border border-gray-300 focus:ring-gray-500 focus:border-gray-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Total Word Limit (REQUIRED)</label>
+                    <input id="wordLimitInput" type="number" placeholder="e.g., 1500" class="text-input border border-gray-300 focus:ring-gray-500 focus:border-gray-500" oninput="updateAll()">
+                </div>
+            </div>
+
+            <label class="block text-sm font-medium text-gray-700 mb-1">Essay Task / Prompt</label>
+            <!-- Explicitly enable spellcheck for user inputs -->
+            <textarea placeholder="e.g., To what extent has social media had a negative impact on the mental health of young people?" class="text-input border border-gray-300 focus:ring-gray-500 focus:border-gray-500 mb-4" spellcheck="true"></textarea>
+
+            <label class="block text-sm font-bold text-gray-800 mb-1">Core Main Argument (Thesis Statement, 1 Sentence)</label>
+            <!-- Explicitly enable spellcheck for user inputs -->
+            <textarea id="thesisInput" data-section="thesis" placeholder="Example: Social media has significantly damaged youth mental health by promoting unattainable body standards and creating environments for cyberbullying." class="text-input border border-gray-500 focus:ring-gray-700 focus:border-gray-700" spellcheck="true"></textarea>
+        </section>
+
+        <!-- Word Count Budget Summary -->
+        <section class="mb-8 p-4 rounded-lg bg-gray-100 border border-gray-300">
+            <h2 class="text-xl font-bold text-gray-700 mb-2">2. Essay Word Count Budget</h2>
+            <p class="text-sm text-gray-600 mb-4">Based on the total limit, here are the target word ranges (Target +/- 10%):</p>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center text-sm font-semibold">
+                <div class="p-2 rounded-md bg-gray-200">Intro (15%): <span id="target-intro">0 words</span></div>
+                <div class="p-2 rounded-md bg-blue-200">Arg 1 (25%): <span id="target-arg1">0 words</span></div>
+                <div class="p-2 rounded-md bg-blue-200">Arg 2 (25%): <span id="target-arg2">0 words</span></div>
+                <div class="p-2 rounded-md bg-blue-200">Arg 3 (25%): <span id="target-arg3">0 words</span></div>
+                <div class="p-2 rounded-md bg-gray-200">Conclusion (10%): <span id="target-conc">0 words</span></div>
+            </div>
+            <p class="text-lg font-bold mt-4">Overall Essay Count: <span id="word-count-total" class="text-red-500">0</span> words</p>
+        </section>
+
+        <main class="space-y-12">
+            
+            <!-- --- INTRODUCTION SECTION (GREY) --- -->
+            <section id="intro-section" class="section-container grey-section">
+                <h2 class="text-2xl font-bold grey-header mb-4">3. Introduction (15% Target)</h2>
+                <div data-paragraph="intro" data-target-id="target-intro" class="space-y-4">
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold grey-label">Context (2-3 Sentences)</label>
+                        <!-- Explicitly enable spellcheck for user inputs -->
+                        <textarea data-section="intro-context" class="input-area text-input border grey-border focus:ring-gray-500 grey-input" placeholder="Set up the topic and provide necessary background information. Example: Over the past decade, social media platforms have become the dominant form of communication for young people globally, fundamentally changing social dynamics and access to information." spellcheck="true"></textarea>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold grey-label">Author's Purpose (1-2 Sentences)</label>
+                        <!-- Explicitly enable spellcheck for user inputs -->
+                        <textarea data-section="intro-purpose" class="input-area text-input border grey-border focus:ring-gray-500 grey-input" placeholder="Explain the relevance of your essay or the text being studied. Example: Evaluating the unintended consequences of this shift is critical, particularly concerning the psychological health of its primary users." spellcheck="true"></textarea>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold grey-label">Roadmap (1 Sentence)</label>
+                        <!-- Explicitly enable spellcheck for user inputs -->
+                        <textarea data-section="intro-roadmap" class="input-area text-input border grey-border focus:ring-gray-500 grey-input" placeholder="Briefly state the main points that will be covered in the body paragraphs. Example: Unrealistic body standards, the prevalence of cyberbullying, and the addictive nature of platforms collectively demonstrate the negative impact on young people's mental health." spellcheck="true"></textarea>
+                    </div>
+                </div>
+                <div id="intro-word-count-box" class="word-count-box p-3 mt-4 rounded-lg shadow-inner bg-gray-200">
+                    <p class="text-md font-bold">Intro Paragraph Count: <span id="intro-count" class="text-red-500">0</span> words | Target: <span id="intro-range">0</span></p>
+                </div>
+                <div class="p-4 mt-4 bg-white border border-gray-300 rounded-md">
+                    <p class="text-sm font-semibold text-gray-700 mb-2">Intro Draft Preview:</p>
+                    <p id="intro-preview" class="text-gray-900 leading-relaxed min-h-[50px] italic text-sm">Draft will appear here with analysis...</p>
+                </div>
+            </section>
+
+            <!-- --- ARGUMENT PARAGRAPHS (BLUE - PEEAR Structure) --- -->
+            
+            <!-- Argument 1 - WITH EXAMPLES -->
+            <section id="arg1-section" class="section-container arg-section">
+                <h2 class="text-2xl font-bold arg-header mb-4">4. PEEAR Body Paragraph 1 (25% Target)</h2>
+                <div data-paragraph="arg1" data-target-id="target-arg1" class="space-y-4">
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold arg-label">A. P - Point (Topic Sentence, 1 Sentence)</label>
+                        <!-- Explicitly enable spellcheck for user inputs -->
+                        <textarea data-section="arg1-A" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Example: The pervasive nature of photo-editing and filtering tools fundamentally damages the self-esteem of young users by promoting unattainable and unrealistic body standards." spellcheck="true"></textarea>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold arg-label">B. E - Explain / Context (1-3 Sentences)</label>
+                        <!-- Explicitly enable spellcheck for user inputs -->
+                        <textarea data-section="arg1-B" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Example: Young people are constantly exposed to curated and perfected images, which they mistakenly accept as authentic representations of reality. This discrepancy creates a significant cognitive strain, driving feelings of inadequacy and comparison." spellcheck="true"></textarea>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold arg-label">C. E - Evidence / Example (1-2 Sentences)</label>
+                        <!-- Explicitly enable spellcheck for user inputs -->
+                        <textarea data-section="arg1-C" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Example: According to the 2023 Digital Wellness Report, the use of 'beauty filters' has led to a 40% increase in young women seeking cosmetic enhancements to resemble their modified digital appearance." spellcheck="true"></textarea>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold arg-label">D. A - Analyze (Impact & Meaning, 1-3 Sentences)</label>
+                        <!-- Explicitly enable spellcheck for user inputs -->
+                        <textarea data-section="arg1-D" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Example: This illustrates the direct path from digital consumption to psychological distress, demonstrating that platforms foster an environment where self-worth is dangerously linked to fictionalized external validation, thereby validating the thesis." spellcheck="true"></textarea>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold arg-label">E. R - Reinforce (Link Sentence, 1 Sentence)</label>
+                        <!-- Explicitly enable spellcheck for user inputs -->
+                        <textarea data-section="arg1-E" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Example: Therefore, the industry's systematic promotion of altered appearances is a powerful mechanism by which social media erodes the mental resilience and body image satisfaction of young users." spellcheck="true"></textarea>
+                    </div>
+                </div>
+                <div id="arg1-word-count-box" class="word-count-box p-3 mt-4 rounded-lg shadow-inner bg-gray-200">
+                    <p class="text-md font-bold">Arg 1 Paragraph Count: <span id="arg1-count" class="text-red-500">0</span> words | Target: <span id="arg1-range">0</span></p>
+                </div>
+                <div class="p-4 mt-4 bg-white border border-gray-300 rounded-md">
+                    <p class="text-sm font-semibold text-gray-700 mb-2">Arg 1 Draft Preview:</p>
+                    <p id="arg1-preview" class="text-gray-900 leading-relaxed min-h-[50px] italic text-sm">Draft will appear here with analysis...</p>
+                </div>
+            </section>
+
+            <!-- Argument 2 - Without examples (Placeholder Update) -->
+            <section id="arg2-section" class="section-container arg-section">
+                <h2 class="text-2xl font-bold arg-header mb-4">5. PEEAR Body Paragraph 2 (25% Target)</h2>
+                <div data-paragraph="arg2" data-target-id="target-arg2" class="space-y-4">
+                    <div class="space-y-2"><label class="block text-sm font-bold arg-label">A. P - Point (Topic Sentence, 1 Sentence)</label><!-- Explicitly enable spellcheck for user inputs --><textarea data-section="arg2-A" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Introduce your specific claim for this paragraph (1st sentence)." spellcheck="true"></textarea></div>
+                    <div class="space-y-2"><label class="block text-sm font-bold arg-label">B. E - Explain / Context (1-3 Sentences)</label><!-- Explicitly enable spellcheck for user inputs --><textarea data-section="arg2-B" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Explain how this claim supports your main argument (1-3 sentences)." spellcheck="true"></textarea></div>
+                    <div class="space-y-2"><label class="block text-sm font-bold arg-label">C. E - Evidence / Example (1-2 Sentences)</label><!-- Explicitly enable spellcheck for user inputs --><textarea data-section="arg2-C" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Provide textual context and seamlessly integrate the quote/evidence (1-2 sentences)." spellcheck="true"></textarea></div>
+                    <div class="space-y-2"><label class="block text-sm font-bold arg-label">D. A - Analyze (Impact & Meaning, 1-3 Sentences)</label><!-- Explicitly enable spellcheck for user inputs --><textarea data-section="arg2-D" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Explain how the evidence proves your claim and advances your Main Argument (1-3 sentences)." spellcheck="true"></textarea></div>
+                    <div class="space-y-2"><label class="block text-sm font-bold arg-label">E. R - Reinforce (Link Sentence, 1 Sentence)</label><!-- Explicitly enable spellcheck for user inputs --><textarea data-section="arg2-E" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Sum up everything you just wrote, linking back strongly to the Main Argument (1 sentence)." spellcheck="true"></textarea></div>
+                </div>
+                <div id="arg2-word-count-box" class="word-count-box p-3 mt-4 rounded-lg shadow-inner bg-gray-200">
+                    <p class="text-md font-bold">Arg 2 Paragraph Count: <span id="arg2-count" class="text-red-500">0</span> words | Target: <span id="arg2-range">0</span></p>
+                </div>
+                <div class="p-4 mt-4 bg-white border border-gray-300 rounded-md">
+                    <p id="arg2-preview" class="text-gray-900 leading-relaxed min-h-[50px] italic text-sm">Draft will appear here with analysis...</p>
+                </div>
+            </section>
+
+            <!-- Argument 3 - Without examples (Placeholder Update) -->
+            <section id="arg3-section" class="section-container arg-section">
+                <h2 class="text-2xl font-bold arg-header mb-4">6. PEEAR Body Paragraph 3 (25% Target)</h2>
+                <div data-paragraph="arg3" data-target-id="target-arg3" class="space-y-4">
+                    <div class="space-y-2"><label class="block text-sm font-bold arg-label">A. P - Point (Topic Sentence, 1 Sentence)</label><!-- Explicitly enable spellcheck for user inputs --><textarea data-section="arg3-A" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Introduce your specific claim for this paragraph (1st sentence)." spellcheck="true"></textarea></div>
+                    <div class="space-y-2"><label class="block text-sm font-bold arg-label">B. E - Explain / Context (1-3 Sentences)</label><!-- Explicitly enable spellcheck for user inputs --><textarea data-section="arg3-B" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Explain how this claim supports your main argument (1-3 sentences)." spellcheck="true"></textarea></div>
+                    <div class="space-y-2"><label class="block text-sm font-bold arg-label">C. E - Evidence / Example (1-2 Sentences)</label><!-- Explicitly enable spellcheck for user inputs --><textarea data-section="arg3-C" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Provide textual context and seamlessly integrate the quote/evidence (1-2 sentences)." spellcheck="true"></textarea></div>
+                    <div class="space-y-2"><label class="block text-sm font-bold arg-label">D. A - Analyze (Impact & Meaning, 1-3 Sentences)</label><!-- Explicitly enable spellcheck for user inputs --><textarea data-section="arg3-D" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Explain how the evidence proves your claim and advances your Main Argument (1-3 sentences)." spellcheck="true"></textarea></div>
+                    <div class="space-y-2"><label class="block text-sm font-bold arg-label">E. R - Reinforce (Link Sentence, 1 Sentence)</label><!-- Explicitly enable spellcheck for user inputs --><textarea data-section="arg3-E" class="input-area text-input border arg-border focus:ring-blue-500 arg-input" placeholder="Sum up everything you just wrote, linking back strongly to the Main Argument (1 sentence)." spellcheck="true"></textarea></div>
+                </div>
+                <div id="arg3-word-count-box" class="word-count-box p-3 mt-4 rounded-lg shadow-inner bg-gray-200">
+                    <p class="text-md font-bold">Arg 3 Paragraph Count: <span id="arg3-count" class="text-red-500">0</span> words | Target: <span id="arg3-range">0</span></p>
+                </div>
+                <div class="p-4 mt-4 bg-white border border-gray-300 rounded-md">
+                    <p class="text-sm font-semibold text-gray-700 mb-2">Arg 3 Draft Preview:</p>
+                    <p id="arg3-preview" class="text-gray-900 leading-relaxed min-h-[50px] italic text-sm">Draft will appear here with analysis...</p>
+                </div>
+            </section>
+            
+            <!-- --- CONCLUSION SECTION (GREY) --- -->
+            <section id="conclusion-section" class="section-container grey-section">
+                <h2 class="text-2xl font-bold grey-header mb-4">7. Conclusion (10% Target)</h2>
+                <div data-paragraph="conc" data-target-id="target-conc" class="space-y-4">
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold grey-label">Summary of Arguments (2-3 Sentences)</label>
+                        <!-- Explicitly enable spellcheck for user inputs -->
+                        <textarea data-section="conc-summary" class="input-area text-input border grey-border focus:ring-gray-500 grey-input" placeholder="Briefly summarize the main claims from your body paragraphs. Example: The promotion of unrealistic body standards, the facilitation of cyberbullying, and the intentional addictiveness of social media platforms all contribute to negative psychological outcomes for adolescents." spellcheck="true"></textarea>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold grey-label">Reiteration of Main Argument (1 Sentence)</label>
+                        <!-- Explicitly enable spellcheck for user inputs -->
+                        <textarea data-section="conc-reiterate" class="input-area text-input border grey-border focus:ring-gray-500 grey-input" placeholder="Restate your core Main Argument in a fresh way. Example: It is therefore evident that social media has become a corrosive force, inflicting widespread damage on the mental well-being of the youth demographic." spellcheck="true"></textarea>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold grey-label">Final Thought / Global Impact (1-2 Sentences)</label>
+                        <!-- Explicitly enable spellcheck for user inputs -->
+                        <textarea data-section="conc-impact" class="input-area text-input border grey-border focus:ring-gray-500 grey-input" placeholder="End with a powerful statement about the topic's wider significance. Example: Moving forward, greater regulation and parental guidance are essential to mitigate these psychological risks and foster a healthier digital future." spellcheck="true"></textarea>
+                    </div>
+                </div>
+                <div id="conc-word-count-box" class="word-count-box p-3 mt-4 rounded-lg shadow-inner bg-gray-200">
+                    <p class="text-md font-bold">Conclusion Paragraph Count: <span id="conc-count" class="text-red-500">0</span> words | Target: <span id="conc-range">0</span></p>
+                </div>
+                <div class="p-4 mt-4 bg-white border border-gray-300 rounded-md">
+                    <p class="text-sm font-semibold text-gray-700 mb-2">Conclusion Draft Preview:</p>
+                    <p id="conc-preview" class="text-gray-900 leading-relaxed min-h-[50px] italic text-sm">Draft will appear here with analysis...</p>
+                </div>
+            </section>
+        </main>
+        
+        <!-- --- COPY TO CLIPBOARD SECTION --- -->
+        <section class="border-t pt-6 mt-8 flex flex-col items-center">
+            <button id="copyEssayButton" 
+                    class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition duration-150 ease-in-out transform hover:scale-105 active:scale-95 flex items-center space-x-2">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
+                    <path fill-rule="evenodd" d="M15.75 4.5A3 3 0 0 0 12.75 1.5h-7.5A3 3 0 0 0 2.25 4.5v15a3 3 0 0 0 3 3h7.5A3 3 0 0 0 15.75 19.5V4.5ZM7.5 7.5a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5h-1.5a.75.75 0 0 1-.75-.75Zm.75 4.5a.75.75 0 0 0 0 1.5h7.5a.75.75 0 0 0 0-1.5h-7.5Zm0 4.5a.75.75 0 0 0 0 1.5h4.5a.75.75 0 0 0 0-1.5h-4.5Z" clip-rule="evenodd" />
+                    <path d="M18.375 1.5v1.5a.75.75 0 0 0 1.5 0V1.5h1.5a.75.75 0 0 0 0-1.5h-1.5h-1.5Z" />
+                    <path fill-rule="evenodd" d="M19.375 1.5a1.875 1.875 0 1 1 3.75 0 1.875 1.875 0 0 1-3.75 0Z" clip-rule="evenodd" />
+                </svg>
+                <span>Copy Final Draft (Clean Text)</span>
+            </button>
+            <div id="copy-message" class="mt-4 p-3 bg-green-100 text-green-800 rounded-lg font-medium shadow-md text-sm" role="alert">
+                ✅ Essay copied! You can now paste it into Word or Google Docs.
+            </div>
+        </section>
+
+        <!-- Key and Remediation Advice -->
+        <div class="border-t pt-8 mt-8">
+            <h3 class="text-xl font-semibold text-gray-800 mb-3">Highlighting Key and Writing Advice</h3>
+            <ul class="space-y-3 text-sm">
+                <li class="p-3 rounded-lg border border-red-200 bg-red-50">
+                    <span class="highlight-weak border-red-400 border px-1">Red Highlight</span>: Passive/Weak Verbs, Contractions, Personal Pronouns, and **Announcing Phrases** like **"This essay," "It is evident that,"** or **"This argument."**
+                    <br> Fix-It: Re-write the sentence to use a stronger active verb. **Always expand contractions (e.g., 's to 'is').** Avoid first/second-person pronouns and eliminate passive, announcing language.
+                </li>
+                <li class="p-3 rounded-lg border border-yellow-200 bg-yellow-50">
+                    <span class="highlight-stop border-yellow-400 border px-1">Yellow Highlight</span>: Stop Words (Overused Common Words)
+                    <br> Fix-It: Combine sentences or rephrase to be more direct and concise. Too many stop words can make writing dull.
+                </li>
+                <li class="p-3 rounded-lg border border-cyan-200 bg-cyan-50">
+                    <span class="highlight-basic border-cyan-400 border px-1">Cyan Highlight</span>: Basic Words (Colloquial/Vague)
+                    <br> Fix-It: Upgrade your vocabulary. Replace simple words (like 'good' or 'thing') with precise, academic terminology (e.g., 'effective' or 'device').
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // --- Word Lists for Highlighting ---
+        const WEAK_WORDS = new Set([
+            // Passive/Weak Verbs
+            'is', 'are', 'was', 'were', 'has', 'had', 'have', 'be', 'been', 'being', 
+            // Personal Pronouns (Discouraged in formal writing)
+            'i', 'we', 'you', 'me', 'us', 'my', 'our', 'your',
+        ].map(word => word.toLowerCase()));
+
+        const STOP_WORDS = new Set([
+            'and', 'but', 'or', 'as', 'if', 'because', 'while', 'where', 'when', 'who', 'whom', 
+            'what', 'which', 'why', 'how', 'it', 'its', 'their', 'his', 'her', 
+            'they', 'them', 
+            'any', 'all', 'both', 'either', 'neither', 'no', 
+            'yes', 'up', 'down', 'over', 'under', 'just', 'only', 'then', 'once', 'always', 'never', 
+            'sometimes', 'before', 'after', 'to', 'would', 'could', 'should', 'may', 'might', 'must', 
+            'shall', 'will', 'so', 'too', 'very', 'much', 'more', 'less', 'many', 'few', 'some', 'such', 
+            'this', 'that', 'these', 'those', 'also', 'therefore', 'thus', 'hence', 'moreover', 
+            'furthermore', 'yet', 'nor', 'since'
+        ].map(word => word.toLowerCase()));
+
+        const BASIC_WORDS = new Set([
+            'say', 'says', 'said', 'get', 'got', 'goes', 'going', 'went', 'good', 'bad', 'happy', 'sad', 
+            'big', 'small', 'tiny', 'very', 'really', 'truly', 'lots', 'lot', 'nice', 'pretty', 
+            'beautiful', 'ugly', 'smart', 'dumb', 'stupid', 'easy', 'hard', 'tough', 'thing', 'stuff', 
+            'put', 'take', 'make', 'look', 'see', 'feel', 'want', 'show', 'tell', 'think', 'know', 
+            'awesome', 'cool', 'amazing', 'great', 'okay', 'new', 'old', 'kind', 'idea', 'fun', 
+            'important', 'happen', 'maybe', 'mean', 'must', 'sure', 'better', 'move', 'run', 'walk', 
+            'help', 'give', 'try', 'use', 'work', 'seem', 'sound', 'turn', 'come', 'go', 'like', 
+            'basically', 'actually', 'feelings', 'feeling', 'believe', 'believes', 'believeing', 
+            'prove', 'proves', 'provide', 'provides', 'demonstrates',
+            'sumthing'
+        ].map(word => word.toLowerCase()));
+
+        // CRITICAL: Weak announcing phrases that will trigger a RED highlight
+        const WEAK_ANNOUNCING_PHRASES = [
+            'this essay will', 
+            'this analysis will', 
+            'this argument will',
+            'this discussion will',
+            'it is evident that', 
+            'it is important to',
+            'the purpose of this essay'
+        ];
+
+        const PERCENTAGES = {
+            intro: 0.15,
+            arg1: 0.25,
+            arg2: 0.25,
+            arg3: 0.25,
+            conc: 0.10,
+        };
+
+        const PARAGRAPH_SECTIONS = [
+            { id: 'intro', sections: ['intro-context', 'intro-purpose', 'intro-roadmap'] },
+            { id: 'arg1', sections: ['arg1-A', 'arg1-B', 'arg1-C', 'arg1-D', 'arg1-E'] },
+            { id: 'arg2', sections: ['arg2-A', 'arg2-B', 'arg2-C', 'arg2-D', 'arg2-E'] },
+            { id: 'arg3', sections: ['arg3-A', 'arg3-B', 'arg3-C', 'arg3-D', 'arg3-E'] },
+            { id: 'conc', sections: ['conc-summary', 'conc-reiterate', 'conc-impact'] },
+        ];
+
+        function calculateWordTargets(wordLimit) {
+            const targets = {};
+            for (const key in PERCENTAGES) {
+                const target = Math.round(wordLimit * PERCENTAGES[key]);
+                targets[key] = {
+                    target: target,
+                    min: Math.round(target * 0.9), // +/- 10%
+                    max: Math.round(target * 1.1)
+                };
+            }
+            return targets;
+        }
+
+        function getHighlightedHTML(combinedText) {
+            if (!combinedText) return '';
+            
+            // Split into words, keeping punctuation attached for accurate display but allowing for clean comparison
+            const words = combinedText.match(/\S+|\n/g) || []; 
+            let sentenceStart = true;
+            let result = [];
+
+            // Simple checker for weak start phrases
+            function checkWeakStartPhrase(startIndex) {
+                // Check all weak phrases
+                for (const phrase of WEAK_ANNOUNCING_PHRASES) {
+                    const phraseWords = phrase.split(' ');
+                    let match = true;
+                    
+                    // Check if the current position matches the start of the phrase
+                    for (let j = 0; j < phraseWords.length; j++) {
+                        if (startIndex + j >= words.length) {
+                            match = false;
+                            break;
+                        }
+                        // Clean the word for comparison (remove punctuation, lower case)
+                        const cleanWord = words[startIndex + j].replace(/['",.;:!?()[\]{}“\”]/g, '').toLowerCase();
+                        if (cleanWord !== phraseWords[j]) {
+                            match = false;
+                            break;
+                        }
+                    }
+                    if (match) {
+                        return phraseWords.length; // Returns length of the phrase found
+                    }
+                }
+                return 0;
+            }
+
+            for (let i = 0; i < words.length; i++) {
+                const word = words[i];
+                if (word === '\n') {
+                    result.push('<br>');
+                    sentenceStart = true;
+                    continue;
+                }
+                
+                const cleanWord = word.replace(/['",.;:!?()[\]{}“\”]/g, '').toLowerCase();
+                let highlightClass = '';
+                let isContraction = false;
+
+                // --- 1. WEAK ANNOUNCING PHRASE CHECK (High Priority Red Flag) ---
+                // Only check for weak phrases at the actual start of a sentence
+                if (sentenceStart) {
+                    const phraseLength = checkWeakStartPhrase(i);
+                    if (phraseLength > 0) {
+                        // Highlight the entire phrase and skip subsequent words
+                        for (let k = 0; k < phraseLength; k++) {
+                            result.push(`<span class="highlight-weak">${words[i + k]}</span>`);
+                        }
+                        i += phraseLength - 1; // Advance loop past the end of the phrase
+                        
+                        // Sentence end logic based on the last word of the phrase
+                        const lastWordInPhrase = words[i];
+                        const lastChar = lastWordInPhrase.slice(-1);
+                        sentenceStart = (lastChar === '.' || lastChar === '!' || lastChar === '?');
+                        
+                        continue; // Skip the rest of the checks for the words in the phrase
+                    }
+                }
+
+
+                // --- 2. CONTRACTION CHECK (Primary Red Flag) ---
+                if (word.includes('\'') && !word.endsWith("'s") && !word.endsWith("s'")) {
+                    isContraction = true;
+                }
+                // Specifically catch common contractions like "it's" 
+                if (cleanWord.includes('n\'t') || cleanWord.includes('\'re') || cleanWord.includes('\'ll') || cleanWord.includes('\'ve')) {
+                    isContraction = true;
+                }
+
+                if (isContraction) {
+                    highlightClass = 'highlight-weak';
+                }
+
+                // --- 3. WEAK WORDS / PRONOUNS (Red Flag) ---
+                if (!highlightClass && WEAK_WORDS.has(cleanWord)) {
+                    highlightClass = 'highlight-weak';
+                } 
+                
+                // --- 4. STOP WORDS (Yellow Flag) ---
+                // Only flag if it's not 'the', 'a', or 'an' when starting a sentence.
+                const isStartArticle = sentenceStart && (cleanWord === 'the' || cleanWord === 'a' || cleanWord === 'an');
+
+                if (!highlightClass && STOP_WORDS.has(cleanWord) && !isStartArticle) {
+                    highlightClass = 'highlight-stop';
+                } 
+
+                // --- 5. BASIC WORDS / TYPOS (Cyan Flag) ---
+                else if (!highlightClass && BASIC_WORDS.has(cleanWord)) {
+                    highlightClass = 'highlight-basic';
+                }
+                
+                if (highlightClass) {
+                    result.push(`<span class="${highlightClass}">${word}</span>`);
+                } else {
+                    result.push(word);
+                }
+
+                // Update sentenceStart status
+                const lastChar = word.slice(-1);
+                if (lastChar === '.' || lastChar === '!' || lastChar === '?') {
+                    sentenceStart = true;
+                } else if (word.length > 0) {
+                    sentenceStart = false; 
+                }
+                
+                // Ensure sentenceStart is reset at the very end of a section
+                if (i === words.length - 1) {
+                    sentenceStart = true;
+                }
+            }
+            
+            return result.join(' ');
+        }
+
+        function getParagraphText(paragraphId) {
+             const paragraphData = PARAGRAPH_SECTIONS.find(p => p.id === paragraphId);
+             if (!paragraphData) return '';
+
+             let combinedText = '';
+
+             // Combine all sub-sections for the paragraph
+             paragraphData.sections.forEach(dataSection => {
+                 const textarea = document.querySelector(`[data-section="${dataSection}"]`);
+                 if (textarea && textarea.value.trim()) {
+                     // Use two spaces for separation to prevent merging of words if user uses single newline
+                     combinedText += (combinedText ? '  ' : '') + textarea.value.trim(); 
+                 }
+             });
+             return combinedText.trim();
+        }
+
+        function updateParagraphAnalysis(paragraphId, targets) {
+            const combinedText = getParagraphText(paragraphId);
+            const words = combinedText.split(/\s+/).filter(word => word.length > 0);
+            const wordCount = words.length;
+
+            // 2. Apply highlighting
+            const highlightedHtml = getHighlightedHTML(combinedText);
+            const previewEl = document.getElementById(`${paragraphId}-preview`);
+            
+            if (highlightedHtml) {
+                previewEl.innerHTML = highlightedHtml;
+                previewEl.classList.remove('italic');
+            } else {
+                previewEl.textContent = 'Draft will appear here with analysis...';
+                previewEl.classList.add('italic');
+            }
+
+            // 3. Update Word Count Status
+            const countEl = document.getElementById(`${paragraphId}-count`);
+            const rangeEl = document.getElementById(`${paragraphId}-range`);
+            const boxEl = document.getElementById(`${paragraphId}-word-count-box`);
+            const target = targets[paragraphId];
+
+            countEl.textContent = wordCount;
+            
+            if (target) {
+                rangeEl.textContent = `${target.min} - ${target.max}`;
+
+                const isTargetMet = wordCount >= target.min && wordCount <= target.max;
+                
+                // Update text color
+                countEl.className = isTargetMet ? 'text-green-600' : 'text-red-500';
+
+                // Update box background color
+                boxEl.classList.remove('word-count-ok', 'word-count-warn', 'bg-gray-200');
+                if (wordCount === 0) {
+                    boxEl.classList.add('bg-gray-200');
+                } else if (isTargetMet) {
+                    boxEl.classList.add('word-count-ok');
+                } else {
+                    boxEl.classList.add('word-count-warn');
+                }
+            } else {
+                 rangeEl.textContent = 'N/A';
+                 countEl.className = 'text-red-500';
+            }
+
+            return { count: wordCount };
+        }
+
+        function updateAll() {
+            const wordLimit = parseInt(document.getElementById('wordLimitInput').value) || 0;
+            const targets = calculateWordTargets(wordLimit);
+            
+            // Update the budget display
+            document.getElementById('target-intro').textContent = wordLimit > 0 ? `${targets.intro.min}-${targets.intro.max} words` : '0 words';
+            document.getElementById('target-arg1').textContent = wordLimit > 0 ? `${targets.arg1.min}-${targets.arg1.max} words` : '0 words';
+            document.getElementById('target-arg2').textContent = document.getElementById('target-arg1').textContent;
+            document.getElementById('target-arg3').textContent = document.getElementById('target-arg1').textContent;
+            document.getElementById('target-conc').textContent = wordLimit > 0 ? `${targets.conc.min}-${targets.conc.max} words` : '0 words';
+
+            // Process all paragraphs
+            let totalWords = 0;
+            PARAGRAPH_SECTIONS.forEach(p => {
+                const result = updateParagraphAnalysis(p.id, targets);
+                totalWords += result.count;
+            });
+
+            // Update Total Word Count
+            const totalCountEl = document.getElementById('word-count-total');
+            totalCountEl.textContent = totalWords;
+            if (wordLimit > 0) {
+                const isTotalOk = totalWords >= (wordLimit * 0.95) && totalWords <= (wordLimit * 1.05);
+                totalCountEl.className = isTotalOk ? 'text-green-600' : 'text-red-500';
+            } else {
+                totalCountEl.className = 'text-red-500';
+            }
+        }
+        
+        // --- Copy Logic ---
+        function copyEssayToClipboard() {
+            // Get all sections in order: Main Argument, Intro, Arg1, Arg2, Arg3, Conclusion
+            const sectionsToCopy = [
+                document.getElementById('thesisInput').value.trim(),
+                getParagraphText('intro'),
+                getParagraphText('arg1'),
+                getParagraphText('arg2'),
+                getParagraphText('arg3'),
+                getParagraphText('conc')
+            ];
+
+            // Filter out empty sections and join them with two newline characters (paragraph break)
+            const finalEssay = sectionsToCopy.filter(text => text.length > 0).join('\n\n');
+
+            // Use the preferred clipboard API
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(finalEssay)
+                    .then(() => showCopyMessage())
+                    .catch(err => {
+                        console.error('Could not copy text: ', err);
+                        fallbackCopyTextToClipboard(finalEssay); // Use fallback if preferred method fails
+                    });
+            } else {
+                fallbackCopyTextToClipboard(finalEssay);
+            }
+        }
+
+        function fallbackCopyTextToClipboard(text) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            
+            // Avoid scrolling to bottom
+            textArea.style.position = "fixed";
+            textArea.style.top = "0";
+            textArea.style.left = "0";
+            textArea.style.width = "2em";
+            textArea.style.height = "2em";
+            textArea.style.padding = "0";
+            textArea.style.border = "none";
+            textArea.style.outline = "none";
+            textArea.style.boxShadow = "none";
+            textArea.style.background = "transparent";
+
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showCopyMessage();
+                } else {
+                    console.error('Fallback: Copying text command was unsuccessful.');
+                    // In case of error, show a message box instead of alert()
+                    const messageEl = document.getElementById('copy-message');
+                    messageEl.textContent = "Error: Could not copy. Try manually selecting the text!";
+                    messageEl.classList.remove('bg-green-100', 'text-green-800');
+                    messageEl.classList.add('bg-red-100', 'text-red-800');
+                    showCopyMessage();
+                }
+            } catch (err) {
+                console.error('Fallback: Oops, unable to copy', err);
+            }
+            document.body.removeChild(textArea);
+        }
+
+        let messageTimeout;
+        function showCopyMessage() {
+            const messageEl = document.getElementById('copy-message');
+            messageEl.classList.remove('bg-red-100', 'text-red-800');
+            messageEl.classList.add('bg-green-100', 'text-green-800');
+            messageEl.textContent = "✅ Essay copied! You can now paste it into Word or Google Docs.";
+            messageEl.classList.add('show');
+            
+            clearTimeout(messageTimeout);
+            messageTimeout = setTimeout(() => {
+                messageEl.classList.remove('show');
+            }, 3000);
+        }
+
+        // Attach event listener to all input areas and the new copy button
+        document.querySelectorAll('.input-area, #thesisInput, #wordLimitInput').forEach(input => {
+            input.addEventListener('input', updateAll);
+        });
+
+        document.getElementById('copyEssayButton').addEventListener('click', copyEssayToClipboard);
+
+        // Run analysis on load
+        window.addEventListener('load', updateAll);
+    </script>
+</body>
+</html>
